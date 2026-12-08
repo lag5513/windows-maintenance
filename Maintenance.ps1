@@ -403,6 +403,42 @@ function Install-ScreenConnect {
     }
 }
 
+function Uninstall-ScreenConnect {
+
+    $WmicCommand = Get-Command wmic.exe -ErrorAction SilentlyContinue
+    if (-not $WmicCommand) {
+        Write-Host "WMIC is not available on this computer." -ForegroundColor Red
+        return "Failed - WMIC Not Available"
+    }
+
+    $Confirmation = Read-Host "Uninstall ScreenConnect? (Y/N)"
+    if ($Confirmation -notmatch '^(Y|YES)$') {
+        Write-Host "ScreenConnect uninstall canceled." -ForegroundColor Yellow
+        return "Cancelled"
+    }
+
+    Write-Host "Uninstalling ScreenConnect..." -ForegroundColor Cyan
+    $WmicOutput = @(& $WmicCommand.Source product where "name like '%ScreenConnect%'" call uninstall 2>&1)
+    $WmicExitCode = $LASTEXITCODE
+    $WmicOutput | ForEach-Object { Write-Host $_ }
+
+    if ($WmicExitCode -ne 0) {
+        Write-Host "ScreenConnect uninstall failed (WMIC exit code $WmicExitCode)." -ForegroundColor Red
+        return "Failed - Exit Code $WmicExitCode"
+    }
+    if ($WmicOutput -match 'No Instance\(s\) Available') {
+        Write-Host "No ScreenConnect product was found." -ForegroundColor Yellow
+        return "Not Installed"
+    }
+    if ($WmicOutput -match 'ReturnValue\s*=\s*0') {
+        Write-Host "ScreenConnect uninstall completed successfully." -ForegroundColor Green
+        return "Completed"
+    }
+
+    Write-Host "WMIC did not confirm whether ScreenConnect was uninstalled." -ForegroundColor Yellow
+    return "Unconfirmed"
+}
+
 function Install-Software {
 
     Write-Host ""
@@ -413,7 +449,8 @@ function Install-Software {
         Write-Host " 1. Microsoft Office" -ForegroundColor Yellow
         Write-Host " 2. Adobe Acrobat Reader" -ForegroundColor Yellow
         Write-Host " 3. Install Both" -ForegroundColor Yellow
-        Write-Host " 4. ScreenConnect" -ForegroundColor Yellow
+        Write-Host " 4. Install ScreenConnect" -ForegroundColor Yellow
+        Write-Host " 5. Uninstall ScreenConnect" -ForegroundColor Yellow
         Write-Host " 0. Back" -ForegroundColor Yellow
 
         $InstallSelection = (Read-Host "Select software to install").Trim()
@@ -438,6 +475,9 @@ function Install-Software {
             }
             "4" {
                 return Install-ScreenConnect
+            }
+            "5" {
+                return Uninstall-ScreenConnect
             }
             "0" {
                 return "Cancelled"
