@@ -352,21 +352,68 @@ function Invoke-ApplicationUpdates {
     }
 }
 
+function Install-ScreenConnect {
+
+    $DownloadUrl = "https://rmmus-NationalNetworksLLC.screenconnect.com/Bin/ScreenConnect.ClientSetup.msi?e=Access&y=Guest"
+    $DownloadPath = Join-Path $env:TEMP ("ScreenConnect.ClientSetup-{0}.msi" -f [guid]::NewGuid().ToString("N"))
+
+    try {
+        Write-Host "Starting ScreenConnect download..." -ForegroundColor Cyan
+        Invoke-WebRequest -Uri $DownloadUrl -OutFile $DownloadPath -UseBasicParsing -ErrorAction Stop
+
+        if (-not (Test-Path $DownloadPath) -or (Get-Item $DownloadPath).Length -eq 0) {
+            throw "The ScreenConnect installer download is missing or empty."
+        }
+
+        Write-Host "Download completed successfully." -ForegroundColor Green
+        Write-Host "Installing ScreenConnect..." -ForegroundColor Cyan
+
+        $InstallProcess = Start-Process `
+            -FilePath "msiexec.exe" `
+            -ArgumentList "/i `"$DownloadPath`" /qn /norestart" `
+            -Wait `
+            -PassThru `
+            -ErrorAction Stop
+
+        if ($InstallProcess.ExitCode -eq 0) {
+            Write-Host "ScreenConnect installation completed successfully." -ForegroundColor Green
+            return "Completed"
+        }
+        elseif ($InstallProcess.ExitCode -eq 3010) {
+            Write-Host "ScreenConnect installed successfully; a restart is required." -ForegroundColor Yellow
+            return "Completed - Restart Required"
+        }
+
+        Write-Host "ScreenConnect installation failed with Exit Code: $($InstallProcess.ExitCode)" -ForegroundColor Red
+        return "Failed - Exit Code $($InstallProcess.ExitCode)"
+    }
+    catch {
+        Write-Host "ScreenConnect installation failed: $($_.Exception.Message)" -ForegroundColor Red
+        return "Failed"
+    }
+    finally {
+        if (Test-Path $DownloadPath) {
+            try {
+                Remove-Item -Path $DownloadPath -Force -ErrorAction Stop
+            }
+            catch {
+                Write-Warning "Unable to remove the downloaded installer at $DownloadPath`: $($_.Exception.Message)"
+            }
+        }
+    }
+}
+
 function Install-Software {
 
     Write-Host ""
     Write-Host "===== INSTALL SOFTWARE =====" -ForegroundColor Cyan
-
-    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        Write-Host "Winget is not installed. Install App Installer from Microsoft Store, then try again." -ForegroundColor Red
-        return "Failed - Winget Not Installed"
-    }
 
     do {
         Write-Host ""
         Write-Host " 1. Microsoft Office" -ForegroundColor Yellow
         Write-Host " 2. Adobe Acrobat Reader" -ForegroundColor Yellow
         Write-Host " 3. Install Both" -ForegroundColor Yellow
+        Write-Host " 4. ScreenConnect" -ForegroundColor Yellow
         Write-Host " 0. Back" -ForegroundColor Yellow
 
         $InstallSelection = (Read-Host "Select software to install").Trim()
@@ -389,6 +436,9 @@ function Install-Software {
                     [PSCustomObject]@{ Name = "Adobe Acrobat Reader"; Id = "Adobe.Acrobat.Reader.64-bit" }
                 )
             }
+            "4" {
+                return Install-ScreenConnect
+            }
             "0" {
                 return "Cancelled"
             }
@@ -396,6 +446,11 @@ function Install-Software {
                 Write-Host "Invalid install option." -ForegroundColor Red
                 continue
             }
+        }
+
+        if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+            Write-Host "Winget is not installed. Install App Installer from Microsoft Store, then try again." -ForegroundColor Red
+            return "Failed - Winget Not Installed"
         }
 
         $AllSucceeded = $true
