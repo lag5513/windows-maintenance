@@ -213,38 +213,16 @@ function Import-PSWindowsUpdateModule {
         -InstallationPolicy Trusted `
         -ErrorAction Stop
 
-    $NuGetProvider = Get-PackageProvider `
+    Write-Host "Ensuring NuGet provider is installed..." -ForegroundColor Yellow
+    Install-PackageProvider `
         -Name NuGet `
-        -ListAvailable `
-        -ErrorAction SilentlyContinue |
-        Where-Object { $_.Version -ge $MinimumNuGetVersion } |
-        Sort-Object Version -Descending |
-        Select-Object -First 1
-
-    if (-not $NuGetProvider) {
-        Write-Host "Installing NuGet provider..." -ForegroundColor Yellow
-
-        Install-PackageProvider `
-            -Name NuGet `
-            -MinimumVersion $MinimumNuGetVersion `
-            -Force `
-            -ForceBootstrap `
-            -Scope AllUsers `
-            -Confirm:$false `
-            -ErrorAction Stop
-
-        $NuGetProvider = Get-PackageProvider `
-            -Name NuGet `
-            -ListAvailable `
-            -ErrorAction SilentlyContinue |
-            Where-Object { $_.Version -ge $MinimumNuGetVersion } |
-            Sort-Object Version -Descending |
-            Select-Object -First 1
-
-        if (-not $NuGetProvider) {
-            throw "NuGet provider was not installed or could not be detected."
-        }
-    }
+        -MinimumVersion $MinimumNuGetVersion `
+        -Force `
+        -ForceBootstrap `
+        -Scope AllUsers `
+        -Confirm:$false `
+        -ErrorAction Stop |
+        Out-Null
 
     Import-PackageProvider `
         -Name NuGet `
@@ -252,6 +230,16 @@ function Import-PSWindowsUpdateModule {
         -Force `
         -ErrorAction Stop |
         Out-Null
+
+    $NuGetProvider = Get-PackageProvider `
+        -Name NuGet `
+        -ErrorAction SilentlyContinue |
+        Where-Object { $_.Version -ge $MinimumNuGetVersion } |
+        Select-Object -First 1
+
+    if (-not $NuGetProvider) {
+        throw "NuGet provider was not loaded after installation."
+    }
 
     Write-Host "NuGet provider ready." -ForegroundColor Green
 
