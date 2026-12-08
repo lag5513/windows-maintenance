@@ -11,15 +11,29 @@ if (-not $Principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     if ($ElevationConfirmation -match '^(Y|YES)$') {
         $ScriptPath = $PSCommandPath
         if (-not $ScriptPath) {
-            $ScriptPath = (Resolve-Path $MyInvocation.MyCommand.Name -ErrorAction Stop).Path
+            $ScriptPath = $MyInvocation.MyCommand.Path
         }
 
         try {
-            Start-Process `
-                -FilePath "powershell.exe" `
-                -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$ScriptPath`"" `
-                -Verb RunAs `
-                -ErrorAction Stop
+            if ($ScriptPath) {
+                Start-Process `
+                    -FilePath "powershell.exe" `
+                    -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$ScriptPath`"" `
+                    -Verb RunAs `
+                    -ErrorAction Stop
+            }
+            else {
+                $ScriptUrl = "https://raw.githubusercontent.com/lag5513/windows-maintenance/main/Maintenance.ps1"
+                $ElevatedCommand = "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-Expression (Invoke-RestMethod -Uri '$ScriptUrl' -ErrorAction Stop)"
+                $EncodedCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($ElevatedCommand))
+
+                Write-Host "Re-launching the downloaded script with administrator privileges..." -ForegroundColor Cyan
+                Start-Process `
+                    -FilePath "powershell.exe" `
+                    -ArgumentList "-NoProfile -ExecutionPolicy Bypass -EncodedCommand $EncodedCommand" `
+                    -Verb RunAs `
+                    -ErrorAction Stop
+            }
         }
         catch {
             Write-Host "Elevation was canceled or unavailable: $($_.Exception.Message)" -ForegroundColor Red
