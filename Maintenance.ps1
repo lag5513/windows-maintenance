@@ -1,21 +1,35 @@
-# ============================================================
-# ELEVATION CHECK
-# ============================================================
+$ProgressPreference = "Continue"
 
 $CurrentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
-$ProgressPreference = "Continue"
 $Principal = New-Object Security.Principal.WindowsPrincipal($CurrentIdentity)
 
 if (-not $Principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-
     Write-Host ""
-    Write-Host "ERROR: Administrator privileges are required." -ForegroundColor Red
-    Write-Host "Please reopen PowerShell as Administrator and run the script again." -ForegroundColor Yellow
-    Write-Host ""
+    Write-Host "Administrator privileges are required for maintenance operations." -ForegroundColor Yellow
+    $ElevationConfirmation = Read-Host "Run this script with elevation? (Y/N)"
 
-    Read-Host "Press Enter to close this window"
+    if ($ElevationConfirmation -match '^(Y|YES)$') {
+        $ScriptPath = $PSCommandPath
+        if (-not $ScriptPath) {
+            $ScriptPath = (Resolve-Path $MyInvocation.MyCommand.Name -ErrorAction Stop).Path
+        }
 
-    exit 1
+        try {
+            Start-Process `
+                -FilePath "powershell.exe" `
+                -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$ScriptPath`"" `
+                -Verb RunAs `
+                -ErrorAction Stop
+        }
+        catch {
+            Write-Host "Elevation was canceled or unavailable: $($_.Exception.Message)" -ForegroundColor Red
+        }
+    }
+    else {
+        Write-Host "Elevation canceled." -ForegroundColor Yellow
+    }
+
+    exit
 }
 
 # ============================================================
