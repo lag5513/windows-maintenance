@@ -370,6 +370,7 @@ function Install-Software {
         Write-Host " 0. Back" -ForegroundColor Yellow
 
         $InstallSelection = (Read-Host "Select software to install").Trim()
+        Clear-Host
 
         switch ($InstallSelection) {
             "1" {
@@ -906,6 +907,7 @@ do {
     $InstallStatus = ""
 
     foreach ($Selection in $Selections) {
+        Clear-Host
 
     switch ($Selection) {
 
@@ -976,6 +978,7 @@ do {
 
         $EndTime = Get-Date
 
+        Clear-Host
         Write-Host ""
         Write-Host "======================================" -ForegroundColor Cyan
         Write-Host " MAINTENANCE SUMMARY" -ForegroundColor Cyan
