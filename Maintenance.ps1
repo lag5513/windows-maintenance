@@ -185,12 +185,20 @@ function Remove-WindowsUpdateBackupFolders {
 
 function Import-PSWindowsUpdateModule {
 
+    $MinimumNuGetVersion = [version]"2.8.5.201"
+    $ConfirmPreference = "None"
+
+    if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
+        Register-PSRepository `
+            -Default `
+            -ErrorAction Stop
+    }
+
     Set-PSRepository `
         -Name PSGallery `
         -InstallationPolicy Trusted `
-        -ErrorAction SilentlyContinue
+        -ErrorAction Stop
 
-    $MinimumNuGetVersion = [version]"2.8.5.201"
     $NuGetProvider = Get-PackageProvider `
         -Name NuGet `
         -ListAvailable `
@@ -207,9 +215,21 @@ function Import-PSWindowsUpdateModule {
             -MinimumVersion $MinimumNuGetVersion `
             -Force `
             -ForceBootstrap `
-            -Scope CurrentUser `
+            -Scope AllUsers `
             -Confirm:$false `
             -ErrorAction Stop
+
+        $NuGetProvider = Get-PackageProvider `
+            -Name NuGet `
+            -ListAvailable `
+            -ErrorAction SilentlyContinue |
+            Where-Object { $_.Version -ge $MinimumNuGetVersion } |
+            Sort-Object Version -Descending |
+            Select-Object -First 1
+
+        if (-not $NuGetProvider) {
+            throw "NuGet provider was not installed or could not be detected."
+        }
     }
 
     Import-PackageProvider `
@@ -224,6 +244,8 @@ function Import-PSWindowsUpdateModule {
     if (-not (Get-Module -ListAvailable -Name PSWindowsUpdate)) {
         Install-Module `
             -Name PSWindowsUpdate `
+            -Repository PSGallery `
+            -Scope AllUsers `
             -Force `
             -AllowClobber `
             -Confirm:$false `
