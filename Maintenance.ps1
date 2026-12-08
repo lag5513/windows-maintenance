@@ -352,6 +352,82 @@ function Invoke-ApplicationUpdates {
     }
 }
 
+function Install-Software {
+
+    Write-Host ""
+    Write-Host "===== INSTALL SOFTWARE =====" -ForegroundColor Cyan
+
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        Write-Host "Winget is not installed. Install App Installer from Microsoft Store, then try again." -ForegroundColor Red
+        return "Failed - Winget Not Installed"
+    }
+
+    do {
+        Write-Host ""
+        Write-Host " 1. Microsoft Office" -ForegroundColor Yellow
+        Write-Host " 2. Adobe Acrobat Reader" -ForegroundColor Yellow
+        Write-Host " 3. Install Both" -ForegroundColor Yellow
+        Write-Host " 0. Back" -ForegroundColor Yellow
+
+        $InstallSelection = (Read-Host "Select software to install").Trim()
+
+        switch ($InstallSelection) {
+            "1" {
+                $Packages = @(
+                    [PSCustomObject]@{ Name = "Microsoft Office"; Id = "Microsoft.Office" }
+                )
+            }
+            "2" {
+                $Packages = @(
+                    [PSCustomObject]@{ Name = "Adobe Acrobat Reader"; Id = "Adobe.Acrobat.Reader.64-bit" }
+                )
+            }
+            "3" {
+                $Packages = @(
+                    [PSCustomObject]@{ Name = "Microsoft Office"; Id = "Microsoft.Office" }
+                    [PSCustomObject]@{ Name = "Adobe Acrobat Reader"; Id = "Adobe.Acrobat.Reader.64-bit" }
+                )
+            }
+            "0" {
+                return "Cancelled"
+            }
+            default {
+                Write-Host "Invalid install option." -ForegroundColor Red
+                continue
+            }
+        }
+
+        $AllSucceeded = $true
+
+        foreach ($Package in $Packages) {
+            Write-Host ""
+            Write-Host "Installing $($Package.Name)... " -ForegroundColor Yellow
+
+            winget install `
+                --id $Package.Id `
+                --exact `
+                --silent `
+                --accept-source-agreements `
+                --accept-package-agreements `
+                --disable-interactivity
+
+            if ($LASTEXITCODE -ne 0) {
+                $AllSucceeded = $false
+                Write-Host "$($Package.Name) installation failed (exit code $LASTEXITCODE)." -ForegroundColor Red
+            }
+            else {
+                Write-Host "$($Package.Name) installation completed." -ForegroundColor Green
+            }
+        }
+
+        Read-Host "Press Enter to continue"
+        if ($AllSucceeded) {
+            return "Completed"
+        }
+        return "Completed with Errors"
+    } while ($true)
+}
+
 function Get-RebootStatus {
 
     try {
@@ -791,10 +867,11 @@ do {
     Write-Host " 8. Check Disk Health"                -ForegroundColor Yellow
     Write-Host " 9. Check Page File"                  -ForegroundColor Yellow
     Write-Host "10. Restart Computer"                 -ForegroundColor Yellow
+    Write-Host "11. Install Software"                 -ForegroundColor Yellow
     Write-Host " 0. Exit"                             -ForegroundColor Yellow
     Write-Host ""
 
-    $ValidOptions = @("0","1","2","3","4","5","6","7","8","9","10")
+    $ValidOptions = @("0","1","2","3","4","5","6","7","8","9","10","11")
 
     $Selections = (
         (Read-Host "Select option(s) (example: 1,2,3,7,9)") -split ','
@@ -826,6 +903,7 @@ do {
     $DiskStatus = ""
     $PageFileStatus = ""
     $WindowsUpdateResetStatus = ""
+    $InstallStatus = ""
 
     foreach ($Selection in $Selections) {
 
@@ -878,6 +956,10 @@ do {
             else {
                 Write-Host "Restart canceled." -ForegroundColor Yellow
             }
+        }
+
+        "11" {
+            $InstallStatus = Install-Software
         }
 
         "0" {
@@ -936,6 +1018,10 @@ do {
 
         if ($AppsStatus) {
             Write-Host "Applications: $AppsStatus"
+        }
+
+        if ($InstallStatus) {
+            Write-Host "Install      : $InstallStatus"
         }
 
         Write-Host ""
