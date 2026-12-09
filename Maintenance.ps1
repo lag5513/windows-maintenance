@@ -1004,8 +1004,6 @@ do {
     $InstallStatus = ""
 
     foreach ($Selection in $Selections) {
-        Clear-Host
-
     switch ($Selection) {
 
         "1" {
@@ -1075,7 +1073,6 @@ do {
 
         $EndTime = Get-Date
 
-        Clear-Host
         Write-Host ""
         Write-Host "======================================" -ForegroundColor Cyan
         Write-Host " MAINTENANCE SUMMARY" -ForegroundColor Cyan
