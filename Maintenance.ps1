@@ -1004,7 +1004,9 @@ do {
     $InstallStatus = ""
 
     foreach ($Selection in $Selections) {
-    switch ($Selection) {
+        Clear-Host
+
+        switch ($Selection) {
 
         "1" {
             $RepairStatus = Invoke-SystemRepair
